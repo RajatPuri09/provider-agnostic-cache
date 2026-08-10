@@ -32,12 +32,31 @@ final class CacheConfigurationLoader {
                     builder.property(key, properties.getProperty(key));
                 }
             }
+            copyProviderProperty(builder, properties, environment, "cache.redis.host", "CACHE_REDIS_HOST");
+            copyProviderProperty(builder, properties, environment, "cache.redis.port", "CACHE_REDIS_PORT");
+            copyProviderProperty(builder, properties, environment, "cache.redis.timeoutMs", "CACHE_REDIS_TIMEOUT_MS");
+            copyProviderProperty(builder, properties, environment, "cache.redis.ssl", "CACHE_REDIS_SSL");
+            copyProviderProperty(builder, properties, environment, "cache.redis.auth.enabled", "CACHE_REDIS_AUTH_ENABLED");
+            copyProviderProperty(builder, properties, environment, "cache.redis.auth.username", "CACHE_REDIS_AUTH_USERNAME");
+            copyProviderProperty(builder, properties, environment, "cache.redis.auth.password", "CACHE_REDIS_AUTH_PASSWORD");
+            copyProviderProperty(builder, properties, environment, "cache.redis.scanCount", "CACHE_REDIS_SCAN_COUNT");
             return builder.build();
         } catch (RuntimeException ex) {
             if (ex instanceof CacheConfigurationException) {
                 throw ex;
             }
             throw new CacheConfigurationException("invalid cache configuration", ex);
+        }
+    }
+
+    private static void copyProviderProperty(CacheConfig.Builder builder, Properties properties,
+                                             Map<String, String> environment, String property, String env) {
+        if (properties.containsKey(property)) {
+            return;
+        }
+        String value = environment.get(env);
+        if (value != null) {
+            builder.property(property, value);
         }
     }
 

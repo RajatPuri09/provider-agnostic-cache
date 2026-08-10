@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -109,6 +110,24 @@ class CacheBootstrapTest {
         CacheManager manager = CacheBootstrap.start(new Properties(), environment);
 
         assertNull(manager.getCache("users", String.class).get("a"));
+    }
+
+    @Test
+    void mapsRedisEnvironmentAliasesWithoutOverridingProperties() {
+        Properties properties = new Properties();
+        properties.setProperty("cache.redis.port", "6380");
+        Map<String, String> environment = new HashMap<String, String>();
+        environment.put("CACHE_REDIS_HOST", "redis.internal");
+        environment.put("CACHE_REDIS_PORT", "6381");
+        environment.put("CACHE_REDIS_TIMEOUT_MS", "750");
+        environment.put("CACHE_REDIS_AUTH_PASSWORD", "secret");
+
+        io.github.rajatpuri.cache.CacheConfig config = CacheConfigurationLoader.load(properties, environment);
+
+        assertEquals("redis.internal", config.properties().get("cache.redis.host"));
+        assertEquals("6380", config.properties().get("cache.redis.port"));
+        assertEquals("750", config.properties().get("cache.redis.timeoutMs"));
+        assertEquals("secret", config.properties().get("cache.redis.auth.password"));
     }
 }
 

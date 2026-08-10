@@ -84,7 +84,7 @@ public final class EnvelopeCacheSerializer implements CacheSerializer {
             if ("jdk".equals(serializerId) && startsWith(bytes, JAVA_STREAM_MAGIC)) {
                 return bytes;
             }
-            throw new CacheSerializationException("cache value is not an PACH envelope");
+            throw new CacheSerializationException("cache value is not a PACH envelope");
         }
         int minimumHeader = MAGIC.length + 1 + 1 + 4;
         if (bytes.length < minimumHeader) {
