@@ -37,6 +37,9 @@ class HazelcastTopologyIT {
             writer.put("a", "Ada");
 
             assertEventually(() -> "Ada".equals(reader.get("a")), Duration.ofSeconds(10));
+            Long readerTtl = reader.ttlInSeconds("a");
+            assertTrue(readerTtl != null && readerTtl > 0L && readerTtl <= 30L,
+                    "unexpected distributed TTL " + readerTtl);
         }
     }
 

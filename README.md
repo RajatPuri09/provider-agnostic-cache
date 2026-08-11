@@ -1,7 +1,7 @@
 # PACH: Provider-Agnostic Cache
 
 [![Java 11](https://img.shields.io/badge/Java-11%2B-007396)](https://openjdk.org/projects/jdk/11/)
-[![Build](https://img.shields.io/badge/build-Maven-C71A36)](https://maven.apache.org/)
+[![CI](https://github.com/RajatPuri09/provider-agnostic-cache/actions/workflows/ci.yml/badge.svg)](https://github.com/RajatPuri09/provider-agnostic-cache/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 PACH is a framework-neutral Java cache library that keeps backend selection and binary serialization independent. Applications use one typed synchronous API while configuration selects Redis, Hazelcast, or the no-op provider and JDK, CBOR, or Protobuf serialization.
@@ -55,7 +55,16 @@ Call `CacheBootstrap.start` once per application classloader. Repeated calls reu
 
 ## Configuration
 
-Caller-supplied Java properties take precedence over supported environment variables. Unknown provider properties are retained in the immutable `CacheConfig` for the selected provider.
+Configuration sources are merged from lowest to highest precedence:
+
+1. Safe framework defaults.
+2. Every classpath `application.properties`, sorted by normalized resource URL.
+3. The file named by JVM property `cache.config.file` (a filesystem path or `classpath:name`).
+4. Properties passed to `CacheBootstrap.start(Properties)`.
+5. Supported environment variables.
+6. JVM system properties beginning with `cache.`.
+
+Only `cache.*` entries are loaded. Unknown framework and built-in provider keys and non-string cache values fail validation; a selected third-party provider may define keys below `cache.<provider-id>.*`. Caller-supplied `Properties` are never mutated. Environment aliases are explicit rather than inferred, so camel-case keys map deterministically. `CacheConfig#diagnosticProperties()` redacts credentials and URI user information.
 
 | Property | Environment variable | Default | Meaning |
 | --- | --- | --- | --- |
@@ -67,6 +76,7 @@ Caller-supplied Java properties take precedence over supported environment varia
 | `cache.logFailures` | `CACHE_LOG_FAILURES` | `true` | Permit warning logs for suppressed failures without exposing values or credentials. |
 | `cache.default.ttl` | `CACHE_DEFAULT_TTL` | `5m` | Default positive TTL for value entries. |
 | `cache.ttl.<cacheName>` | none | default TTL | Per-cache TTL override. |
+| `cache.config.file` | none | none | Explicit `.properties` file or unique `classpath:name` resource. |
 
 Durations accept ISO-8601 values such as `PT30S`, integer seconds, or the suffixes `ms`, `s`, `m`, and `h`. TTL values must be positive and cannot exceed 100 years.
 
@@ -85,7 +95,7 @@ Redis configuration:
 
 Authentication requires an explicit `cache.redis.auth.enabled=true` and a nonblank password. A blank username selects password-only authentication; a username selects Redis ACL authentication. TLS uses Lettuce's normal certificate and hostname verification. There is no trust-all mode.
 
-Hazelcast supports `embedded-local`, `member-tcp`, and `client-tcp` modes. See the [Hazelcast topology guide](docs/hazelcast.md) for the complete property reference and deployment examples.
+Hazelcast supports `embedded-local`, `member-tcp`, and `client-tcp` modes. Every Hazelcast property has the explicit uppercase environment alias documented in the [Hazelcast topology guide](docs/hazelcast.md).
 
 ## Cache Semantics
 
@@ -100,7 +110,7 @@ Hazelcast supports `embedded-local`, `member-tcp`, and `client-tcp` modes. See t
 
 Redis uses millisecond expiry, `MGET` for batch reads, and cursor-based `SCAN` followed by bounded `UNLINK` batches for clearing. It falls back to `DEL` when `UNLINK` is unavailable and never uses the blocking `KEYS` command.
 
-Hazelcast stores serialized `byte[]` values rather than application objects. Entry expiry uses millisecond TTL. `ttlInSeconds` tracks TTLs written through the current cache handle; it may return `null` for entries created by another process or before a restart even though Hazelcast still expires them correctly.
+Hazelcast stores serialized `byte[]` values rather than application objects. Entry expiry uses millisecond TTL, and remaining TTL is read from Hazelcast entry metadata so another member or client can observe it.
 
 ## Failure Policy
 
@@ -128,13 +138,13 @@ Add an optional serializer alongside the convenience dependency and select it wi
 </dependency>
 ```
 
-JDK deserialization must only be used with application-controlled cache data. Java serialization is unsafe for untrusted bytes; choose CBOR or Protobuf when a schema-oriented format is appropriate.
+JDK deserialization applies an `ObjectInputFilter` limiting depth to 32, references to 100,000, array length to 1,000,000, and stream bytes to 64 MiB. It also rejects proxy classes and known execution-capable class families. These controls reduce risk but do not make Java serialization safe for untrusted bytes; use only application-controlled cache data and prefer CBOR or Protobuf when a schema-oriented format is appropriate.
 
 ## Packaging Options
 
 - **Convenience:** `agnostic-cache-bundle` brings bootstrap, Redis, Hazelcast, and JDK serialization.
 - **Modular:** combine `agnostic-cache-api`, `agnostic-cache-spi`, `agnostic-cache-bootstrap`, one or more provider artifacts, and the selected serializer artifacts.
-- **Conflict isolation:** use `agnostic-cache-runtime:shaded` with API, SPI, bootstrap, and a serializer. The classifier relocates provider implementation libraries and merges Java service descriptors.
+- **Conflict isolation:** use `agnostic-cache-runtime:shaded` with API, SPI, bootstrap, SLF4J API, and a serializer. The classifier relocates provider implementation libraries and merges Java service descriptors.
 
 When resolving the shaded classifier through Maven, exclude the normal provider artifacts inherited from the runtime POM:
 
@@ -175,7 +185,7 @@ Linux and macOS:
 ./mvnw -ntp -Pintegration verify
 ```
 
-The default build requires no external backend. It runs unit tests, embedded-local Hazelcast tests, SPI discovery checks, shaded-artifact inspection, isolated-classloader packaging tests, and an actual cache round trip through relocated Hazelcast classes.
+The default build requires no external backend. It enforces Java 11 dependency bytecode and at least 80% line coverage independently in API, SPI, bootstrap, and all serializer modules. It also runs unit tests, the shared no-op/Hazelcast provider contract, SPI discovery checks, shaded-artifact inspection, isolated-classloader packaging tests, and an actual cache round trip through relocated Hazelcast classes.
 
 The integration profile adds Redis Testcontainers and Hazelcast TCP member/client topology tests. Docker-dependent tests skip locally when Docker is unavailable; an integration run with `CI=true` treats unavailable Docker as a failure. See [verification notes](docs/verification.md) for the tested matrix.
 

@@ -10,6 +10,9 @@
   </parent>
   <artifactId>agnostic-cache-codec-protobuf</artifactId>
   <name>Cache Protobuf Serializer</name>
+  <properties>
+    <jacoco.skip>false</jacoco.skip>
+  </properties>
   <dependencies>
     <dependency>
       <groupId>io.github.rajatpuri</groupId>

@@ -10,6 +10,9 @@
   </parent>
   <artifactId>agnostic-cache-bootstrap</artifactId>
   <name>Cache Bootstrap</name>
+  <properties>
+    <jacoco.skip>false</jacoco.skip>
+  </properties>
   <dependencies>
     <dependency>
       <groupId>io.github.rajatpuri</groupId>

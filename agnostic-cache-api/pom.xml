@@ -10,6 +10,9 @@
   </parent>
   <artifactId>agnostic-cache-api</artifactId>
   <name>Cache API</name>
+  <properties>
+    <jacoco.skip>false</jacoco.skip>
+  </properties>
   <dependencies>
     <dependency>
       <groupId>org.junit.jupiter</groupId>

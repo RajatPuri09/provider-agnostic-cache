@@ -8,7 +8,7 @@ cache.serializer=jdk
 cache.namespace=my-service
 ```
 
-Hazelcast settings are currently read from Java `Properties`; they do not have environment-variable aliases.
+Hazelcast settings can be supplied as Java properties, JVM system properties, or explicit environment aliases.
 
 ## Embedded Local
 
@@ -74,6 +74,8 @@ The per-attempt connection timeout cannot exceed the total cluster connection ti
 | `cache.hazelcast.evictionPolicy` | `LRU` | Hazelcast `EvictionPolicy` name such as `LRU`, `LFU`, or `NONE`. |
 | `cache.hazelcast.maxSizePolicy` | `PER_NODE` | Hazelcast `MaxSizePolicy` name. |
 
+Environment aliases follow an explicit registry: `CACHE_HAZELCAST_MODE`, `CACHE_HAZELCAST_INSTANCE_NAME`, `CACHE_HAZELCAST_CLUSTER_NAME`, `CACHE_HAZELCAST_PORT`, `CACHE_HAZELCAST_PORT_AUTO_INCREMENT`, `CACHE_HAZELCAST_MEMBERS`, `CACHE_HAZELCAST_ADDRESSES`, `CACHE_HAZELCAST_CONNECTION_TIMEOUT_MS`, `CACHE_HAZELCAST_CLUSTER_CONNECT_TIMEOUT_MS`, `CACHE_HAZELCAST_BACKUP_COUNT`, `CACHE_HAZELCAST_MAX_ENTRIES`, `CACHE_HAZELCAST_TTL_SECONDS`, `CACHE_HAZELCAST_EVICTION_POLICY`, and `CACHE_HAZELCAST_MAX_SIZE_POLICY`.
+
 Member-side map settings are applied to namespace-specific values and sets map wildcards. A `client-tcp` process cannot install these settings on remote members; configure equivalent map policies on the Hazelcast cluster itself.
 
 Endpoints accept DNS names, IPv4, and bracketed IPv6 such as `[::1]:5701`. Duplicate endpoints are removed while preserving order. Arbitrary Hazelcast XML/YAML passthrough is not supported.
@@ -84,7 +86,7 @@ Each logical cache uses separate values and sets maps derived from the configure
 
 Application values are serialized by the selected PACH serializer and stored as `byte[]`; Hazelcast native object serialization is not used for cached values. String sets use an independently isolated map and locked read-copy-write updates.
 
-Entry-specific TTL is applied in milliseconds. The public TTL observation is maintained by the process that performed the write, so another process may observe the value but report no remaining TTL. Hazelcast still enforces the entry expiry.
+Entry-specific TTL is applied in milliseconds. Remaining TTL is calculated from Hazelcast's distributed entry metadata and can be observed from another connected member or client.
 
 ## Production Notes
 
@@ -93,3 +95,4 @@ Entry-specific TTL is applied in milliseconds. The public TTL observation is mai
 - Configure authentication, encryption, network exposure, and member-side map policy in the Hazelcast deployment; PACH does not expose arbitrary native configuration.
 - Treat the selected namespace as part of the storage compatibility contract.
 - Do not run shaded and unshaded Hazelcast provider implementations together.
+- PACH pins Hazelcast 5.3.8 because Hazelcast 5.4 and later require Java 17, while this project publishes Java 11-compatible bytecode.

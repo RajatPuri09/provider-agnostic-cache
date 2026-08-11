@@ -10,6 +10,9 @@
   </parent>
   <artifactId>agnostic-cache-spi</artifactId>
   <name>Cache SPI</name>
+  <properties>
+    <jacoco.skip>false</jacoco.skip>
+  </properties>
   <dependencies>
     <dependency>
       <groupId>io.github.rajatpuri</groupId>

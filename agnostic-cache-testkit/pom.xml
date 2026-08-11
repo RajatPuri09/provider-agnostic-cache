@@ -10,6 +10,10 @@
   </parent>
   <artifactId>agnostic-cache-testkit</artifactId>
   <name>Cache Provider Testkit</name>
+
+  <properties>
+    <maven.deploy.skip>true</maven.deploy.skip>
+  </properties>
   <dependencies>
     <dependency>
       <groupId>io.github.rajatpuri</groupId>
@@ -34,6 +38,17 @@
       <classifier>shaded</classifier>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-nop</artifactId>
+      <version>${slf4j.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
   <build>
     <plugins>
@@ -42,8 +57,8 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <systemPropertyVariables>
-            <cache.reactor.root>${maven.multiModuleProjectDirectory}</cache.reactor.root>
-            <cache.project.version>${project.version}</cache.project.version>
+            <pacache.test.reactorRoot>${maven.multiModuleProjectDirectory}</pacache.test.reactorRoot>
+            <pacache.test.projectVersion>${project.version}</pacache.test.projectVersion>
           </systemPropertyVariables>
         </configuration>
       </plugin>

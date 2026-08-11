@@ -37,7 +37,8 @@ public final class CacheBootstrap {
     }
 
     /**
-     * Starts caching with caller properties taking precedence over supported environment variables.
+     * Starts caching with caller properties, supported environment variables, and JVM system properties.
+     * Higher-precedence environment and system-property values override caller properties.
      * An identical effective configuration reuses the active manager; a different configuration
      * fails until {@link #shutdown()} is called.
      *
@@ -45,13 +46,23 @@ public final class CacheBootstrap {
      * @return the active provider manager or a no-op manager under best-effort startup policy
      */
     public static CacheManager start(Properties properties) {
-        return start(properties, System.getenv());
+        ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
+        if (classLoader == null) {
+            classLoader = CacheBootstrap.class.getClassLoader();
+        }
+        CacheConfig config = CacheConfigurationLoader.load(
+                properties, System.getenv(), System.getProperties(), classLoader);
+        return start(config);
     }
 
     static CacheManager start(Properties properties, Map<String, String> environment) {
         Objects.requireNonNull(properties, "properties");
         Objects.requireNonNull(environment, "environment");
         CacheConfig config = CacheConfigurationLoader.load(properties, environment);
+        return start(config);
+    }
+
+    private static CacheManager start(CacheConfig config) {
         synchronized (LOCK) {
             if (state == State.ACTIVE) {
                 if (activeManager != null && activeManager.isClosed()) {

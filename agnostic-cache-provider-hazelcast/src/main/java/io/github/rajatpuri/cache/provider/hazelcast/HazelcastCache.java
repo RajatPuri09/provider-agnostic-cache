@@ -1,6 +1,7 @@
 package io.github.rajatpuri.cache.provider.hazelcast;
 
 import com.hazelcast.core.HazelcastInstance;
+import com.hazelcast.core.EntryView;
 import com.hazelcast.map.IMap;
 import io.github.rajatpuri.cache.Cache;
 import io.github.rajatpuri.cache.CacheConfig;
@@ -9,6 +10,8 @@ import io.github.rajatpuri.cache.CacheSerializationException;
 import io.github.rajatpuri.cache.spi.CacheSerializer;
 import io.github.rajatpuri.cache.spi.PhysicalNameCodec;
 import io.github.rajatpuri.cache.spi.Ttl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -16,13 +19,14 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 final class HazelcastCache<V> implements Cache<V> {
+    private static final Logger LOGGER = LoggerFactory.getLogger(HazelcastCache.class);
+
     private final String cacheName;
     private final Class<V> valueType;
     private final CacheConfig config;
@@ -31,7 +35,6 @@ final class HazelcastCache<V> implements Cache<V> {
     private final HazelcastCacheManager manager;
     private final IMap<String, byte[]> values;
     private final IMap<String, Set<String>> sets;
-    private final ConcurrentMap<String, Long> expiresAtMillis = new ConcurrentHashMap<String, Long>();
 
     HazelcastCache(String cacheName, Class<V> valueType, CacheConfig config, CacheSerializer serializer,
                    PhysicalNameCodec names, HazelcastInstance instance, HazelcastCacheManager manager) {
@@ -53,13 +56,9 @@ final class HazelcastCache<V> implements Cache<V> {
             byte[] bytes = values.get(encoded);
             return bytes == null ? null : deserialize(bytes);
         } catch (CacheSerializationException ex) {
-            if (config.failFast()) {
-                throw ex;
-            }
-            return null;
+            return readSerializationFailure(ex);
         } catch (RuntimeException ex) {
-            throwOrMiss(ex);
-            return null;
+            return readFailure("get", ex, null);
         }
     }
 
@@ -71,12 +70,31 @@ final class HazelcastCache<V> implements Cache<V> {
         for (String key : keys) {
             encodedKeys.add(encodedKey(key));
         }
-        List<V> result = new ArrayList<V>();
-        for (String key : encodedKeys) {
-            byte[] bytes = values.get(key);
-            result.add(bytes == null ? null : deserialize(bytes));
+        if (encodedKeys.isEmpty()) {
+            return Collections.emptyList();
         }
-        return Collections.unmodifiableList(result);
+        try {
+            Map<String, byte[]> stored = values.getAll(new HashSet<String>(encodedKeys));
+            List<V> result = new ArrayList<V>(encodedKeys.size());
+            for (String key : encodedKeys) {
+                byte[] bytes = stored.get(key);
+                if (bytes == null) {
+                    result.add(null);
+                } else {
+                    try {
+                        result.add(deserialize(bytes));
+                    } catch (CacheSerializationException ex) {
+                        result.add(readSerializationFailure(ex));
+                    }
+                }
+            }
+            return Collections.unmodifiableList(result);
+        } catch (CacheSerializationException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            return readFailure("getAll", ex,
+                    Collections.unmodifiableList(new ArrayList<V>(Collections.nCopies(encodedKeys.size(), null))));
+        }
     }
 
     @Override
@@ -93,9 +111,8 @@ final class HazelcastCache<V> implements Cache<V> {
         try {
             long ttlMillis = Ttl.millisCeiling(ttl);
             values.set(encoded, bytes, ttlMillis, TimeUnit.MILLISECONDS);
-            expiresAtMillis.put(encoded, System.currentTimeMillis() + ttlMillis);
         } catch (RuntimeException ex) {
-            throwOrNoop(ex);
+            writeFailure("put", ex);
         }
     }
 
@@ -103,28 +120,37 @@ final class HazelcastCache<V> implements Cache<V> {
     public void delete(String key) {
         manager.ensureOpen();
         String encoded = encodedKey(key);
-        values.delete(encoded);
-        expiresAtMillis.remove(encoded);
+        try {
+            values.delete(encoded);
+        } catch (RuntimeException ex) {
+            writeFailure("delete", ex);
+        }
     }
 
     @Override
     public void clear() {
         manager.ensureOpen();
-        values.clear();
-        sets.clear();
-        expiresAtMillis.clear();
+        try {
+            values.clear();
+            sets.clear();
+        } catch (RuntimeException ex) {
+            writeFailure("clear", ex);
+        }
     }
 
     @Override
     public Long ttlInSeconds(String key) {
         manager.ensureOpen();
         String encoded = encodedKey(key);
-        if (!values.containsKey(encoded)) {
-            expiresAtMillis.remove(encoded);
-            return null;
+        try {
+            EntryView<String, byte[]> entry = values.getEntryView(encoded);
+            if (entry == null || entry.getExpirationTime() <= 0L) {
+                return null;
+            }
+            return Ttl.ttlSecondsCeiling(entry.getExpirationTime() - System.currentTimeMillis());
+        } catch (RuntimeException ex) {
+            return readFailure("ttl", ex, null);
         }
-        Long expiresAt = expiresAtMillis.get(encoded);
-        return expiresAt == null ? null : Ttl.ttlSecondsCeiling(expiresAt - System.currentTimeMillis());
     }
 
     @Override
@@ -140,29 +166,37 @@ final class HazelcastCache<V> implements Cache<V> {
     @Override
     public Set<String> getSetMembers(String key) {
         manager.ensureOpen();
-        Set<String> members = sets.get(encodedKey(key));
-        if (members == null) {
-            return Collections.emptySet();
+        try {
+            Set<String> members = sets.get(encodedKey(key));
+            if (members == null) {
+                return Collections.emptySet();
+            }
+            return Collections.unmodifiableSet(new HashSet<String>(members));
+        } catch (RuntimeException ex) {
+            return readFailure("getSetMembers", ex, Collections.emptySet());
         }
-        return Collections.unmodifiableSet(new HashSet<String>(members));
     }
 
     private void updateSet(String key, String member, boolean add) {
         manager.ensureOpen();
         String encoded = encodedKey(key);
         names.encodeSetMember(member);
-        sets.lock(encoded);
         try {
-            Set<String> members = sets.get(encoded);
-            Set<String> copy = members == null ? new HashSet<String>() : new HashSet<String>(members);
-            if (add) {
-                copy.add(member);
-            } else {
-                copy.remove(member);
+            sets.lock(encoded);
+            try {
+                Set<String> members = sets.get(encoded);
+                Set<String> copy = members == null ? new HashSet<String>() : new HashSet<String>(members);
+                if (add) {
+                    copy.add(member);
+                } else {
+                    copy.remove(member);
+                }
+                sets.set(encoded, copy);
+            } finally {
+                sets.unlock(encoded);
             }
-            sets.set(encoded, copy);
-        } finally {
-            sets.unlock(encoded);
+        } catch (RuntimeException ex) {
+            writeFailure(add ? "addToSet" : "removeFromSet", ex);
         }
     }
 
@@ -174,15 +208,32 @@ final class HazelcastCache<V> implements Cache<V> {
         return serializer.deserialize(bytes, valueType);
     }
 
-    private void throwOrNoop(RuntimeException ex) {
+    private V readSerializationFailure(CacheSerializationException ex) {
         if (config.failFast()) {
-            throw new CacheOperationException("Hazelcast cache operation failed", ex);
+            throw ex;
         }
+        log("deserialize", ex);
+        return null;
     }
 
-    private void throwOrMiss(RuntimeException ex) {
+    private <T> T readFailure(String operation, RuntimeException ex, T fallback) {
         if (config.failFast()) {
-            throw new CacheOperationException("Hazelcast cache operation failed", ex);
+            throw new CacheOperationException("Hazelcast cache " + operation + " failed", ex);
+        }
+        log(operation, ex);
+        return fallback;
+    }
+
+    private void writeFailure(String operation, RuntimeException ex) {
+        if (config.failFast()) {
+            throw new CacheOperationException("Hazelcast cache " + operation + " failed", ex);
+        }
+        log(operation, ex);
+    }
+
+    private void log(String operation, RuntimeException ex) {
+        if (config.logFailures()) {
+            LOGGER.warn("Hazelcast cache {} failed for logical cache {}: {}", operation, cacheName, ex.toString());
         }
     }
 }

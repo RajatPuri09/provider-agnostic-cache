@@ -37,8 +37,8 @@ class PackagingSmokeTest {
     private static final String SERIALIZER_SPI = "io.github.rajatpuri.cache.spi.CacheSerializer";
     private static final String PROVIDER_SERVICE = "META-INF/services/" + PROVIDER_SPI;
 
-    private final Path root = Paths.get(requiredProperty("cache.reactor.root"));
-    private final String version = requiredProperty("cache.project.version");
+    private final Path root = Paths.get(requiredProperty("pacache.test.reactorRoot"));
+    private final String version = requiredProperty("pacache.test.projectVersion");
 
     @Test
     void modularClasspathDiscoversProvidersAndSerializerWithoutRuntimeAggregator() throws Exception {
@@ -78,6 +78,7 @@ class PackagingSmokeTest {
                 jar("agnostic-cache-spi"),
                 jar("agnostic-cache-bootstrap"),
                 jar("agnostic-cache-codec-jdk"),
+                externalJar("slf4j-api-"),
                 shaded);
 
         assertDiscovery(classpath);
@@ -124,6 +125,23 @@ class PackagingSmokeTest {
             }
         }
         return classpath;
+    }
+
+    private Path externalJar(String fileNamePrefix) {
+        String resolvedClasspath = requiredProperty("surefire.test.class.path");
+        List<Path> matches = new ArrayList<Path>();
+        for (String element : resolvedClasspath.split(java.io.File.pathSeparator)) {
+            Path dependency = Paths.get(element).toAbsolutePath().normalize();
+            if (dependency.getFileName().toString().startsWith(fileNamePrefix)
+                    && dependency.toString().endsWith(".jar")) {
+                matches.add(dependency);
+            }
+        }
+        if (matches.size() != 1) {
+            throw new IllegalStateException("expected one external JAR starting with "
+                    + fileNamePrefix + " but found " + matches);
+        }
+        return matches.get(0);
     }
 
     private static Set<String> discoveredIds(ClassLoader loader, String serviceTypeName) throws Exception {

@@ -58,4 +58,34 @@ class CacheConfigTest {
         assertEquals(1L, config.ttlMillisCeiling(Duration.ofMillis(1)));
         assertEquals(1001L, config.ttlMillisCeiling(Duration.ofMillis(1000).plusNanos(1)));
     }
+
+    @Test
+    void disabledConfigurationAllowsBlankProvider() {
+        CacheConfig config = CacheConfig.builder().enabled(false).provider(" ").build();
+
+        assertEquals("", config.provider());
+        assertTrue(config.providerProperties().isEmpty());
+    }
+
+    @Test
+    void exposesOnlySelectedProviderPropertiesAndRedactsDiagnostics() {
+        CacheConfig config = CacheConfig.builder()
+                .provider("redis")
+                .property("cache.redis.host", "redis.internal")
+                .property("cache.redis.auth.password", "top-secret")
+                .property("cache.redis.uri", "redis://user:password@redis.internal:6379")
+                .property("cache.hazelcast.port", "5701")
+                .build();
+
+        assertEquals("redis.internal", config.providerProperties().get("host"));
+        assertEquals("top-secret", config.providerProperties().get("auth.password"));
+        assertEquals("<redacted>", config.diagnosticProperties().get("cache.redis.auth.password"));
+        assertEquals("redis://<redacted>@redis.internal:6379",
+                config.diagnosticProperties().get("cache.redis.uri"));
+        assertTrue(!config.providerProperties().containsKey("cache.hazelcast.port"));
+        assertThrows(UnsupportedOperationException.class,
+                () -> config.providerProperties().put("port", "6379"));
+        assertThrows(UnsupportedOperationException.class,
+                () -> config.diagnosticProperties().put("x", "y"));
+    }
 }
