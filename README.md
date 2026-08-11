@@ -14,6 +14,8 @@ The current version is `1.0-SNAPSHOT` and is built from this Maven reactor. The 
 
 ## Quick Start
 
+For installation, provider setup, imports, complete API examples, lifecycle handling, and direct JAR classpath instructions, see the [application usage guide](docs/usage-guide.md).
+
 Use the convenience dependency for bootstrap, both providers, and the default JDK serializer:
 
 ```xml
