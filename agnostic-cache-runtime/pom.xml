@@ -22,5 +22,131 @@
       <version>${project.version}</version>
     </dependency>
   </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>shaded-runtime</id>
+            <phase>package</phase>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <configuration>
+              <shadedArtifactAttached>true</shadedArtifactAttached>
+              <shadedClassifierName>shaded</shadedClassifierName>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <artifactSet>
+                <excludes>
+                  <exclude>io.github.rajatpuri:agnostic-cache-api</exclude>
+                  <exclude>io.github.rajatpuri:agnostic-cache-spi</exclude>
+                  <exclude>org.slf4j:*</exclude>
+                </excludes>
+              </artifactSet>
+              <filters>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>module-info.class</exclude>
+                    <exclude>META-INF/versions/**/module-info.class</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+              <relocations>
+                <relocation>
+                  <pattern>com.hazelcast</pattern>
+                  <shadedPattern>io.github.rajatpuri.cache.internal.shaded.hazelcast</shadedPattern>
+                </relocation>
+                <relocation>
+                  <pattern>io.lettuce</pattern>
+                  <shadedPattern>io.github.rajatpuri.cache.internal.shaded.lettuce</shadedPattern>
+                </relocation>
+                <relocation>
+                  <pattern>io.netty</pattern>
+                  <shadedPattern>io.github.rajatpuri.cache.internal.shaded.netty</shadedPattern>
+                </relocation>
+                <relocation>
+                  <pattern>reactor</pattern>
+                  <shadedPattern>io.github.rajatpuri.cache.internal.shaded.reactor</shadedPattern>
+                </relocation>
+                <relocation>
+                  <pattern>org.reactivestreams</pattern>
+                  <shadedPattern>io.github.rajatpuri.cache.internal.shaded.reactivestreams</shadedPattern>
+                </relocation>
+              </relocations>
+              <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+              </transformers>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>verify-shaded-runtime</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <property name="shaded.jar"
+                          location="${project.build.directory}/${project.build.finalName}-shaded.jar"/>
+                <available file="${shaded.jar}" property="shaded.jar.exists"/>
+                <fail unless="shaded.jar.exists" message="Shaded runtime JAR was not created"/>
+                <resourcecount property="provider.service.count">
+                  <zipfileset src="${shaded.jar}"
+                              includes="META-INF/services/io.github.rajatpuri.cache.spi.CacheProvider"/>
+                </resourcecount>
+                <condition property="provider.service.present">
+                  <equals arg1="${provider.service.count}" arg2="1"/>
+                </condition>
+                <fail unless="provider.service.present" message="Shaded provider service descriptor is missing"/>
+                <resourcecount property="relocated.hazelcast.count">
+                  <zipfileset src="${shaded.jar}"
+                              includes="io/github/rajatpuri/cache/internal/shaded/hazelcast/core/Hazelcast.class"/>
+                </resourcecount>
+                <condition property="relocated.hazelcast.present">
+                  <equals arg1="${relocated.hazelcast.count}" arg2="1"/>
+                </condition>
+                <fail unless="relocated.hazelcast.present" message="Relocated Hazelcast classes are missing"/>
+                <resourcecount property="relocated.lettuce.count">
+                  <zipfileset src="${shaded.jar}"
+                              includes="io/github/rajatpuri/cache/internal/shaded/lettuce/core/RedisClient.class"/>
+                </resourcecount>
+                <condition property="relocated.lettuce.present">
+                  <equals arg1="${relocated.lettuce.count}" arg2="1"/>
+                </condition>
+                <fail unless="relocated.lettuce.present" message="Relocated Lettuce classes are missing"/>
+                <resourcecount property="embedded.api.count">
+                  <zipfileset src="${shaded.jar}"
+                              includes="io/github/rajatpuri/cache/Cache.class,io/github/rajatpuri/cache/spi/CacheProvider.class"/>
+                </resourcecount>
+                <condition property="embedded.api.absent">
+                  <equals arg1="${embedded.api.count}" arg2="0"/>
+                </condition>
+                <fail unless="embedded.api.absent" message="Shaded runtime must not embed API or SPI classes"/>
+                <resourcecount property="signature.count">
+                  <zipfileset src="${shaded.jar}" includes="META-INF/*.SF,META-INF/*.RSA,META-INF/*.DSA"/>
+                </resourcecount>
+                <condition property="signatures.absent">
+                  <equals arg1="${signature.count}" arg2="0"/>
+                </condition>
+                <fail unless="signatures.absent" message="Shaded runtime contains invalid signature files"/>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>
 
