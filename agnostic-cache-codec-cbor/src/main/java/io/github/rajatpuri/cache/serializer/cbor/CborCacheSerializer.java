@@ -8,6 +8,7 @@ import io.github.rajatpuri.cache.spi.CacheSerializer;
 import java.io.IOException;
 import java.util.Objects;
 
+/** Payload serializer using a reusable, thread-safe Jackson CBOR mapper. */
 public final class CborCacheSerializer implements CacheSerializer {
     private final ObjectMapper mapper = new ObjectMapper(new CBORFactory());
 

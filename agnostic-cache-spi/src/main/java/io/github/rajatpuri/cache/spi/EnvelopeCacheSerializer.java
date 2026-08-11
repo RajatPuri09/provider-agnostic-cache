@@ -11,6 +11,7 @@ import java.util.Objects;
  * Final framework serializer wrapper that adds and validates the PACH v1 envelope.
  */
 public final class EnvelopeCacheSerializer implements CacheSerializer {
+    /** Maximum serializer-specific payload size accepted by the envelope. */
     public static final int MAX_PAYLOAD_BYTES = 67_108_864;
     private static final byte[] MAGIC = new byte[] {0x50, 0x41, 0x43, 0x48};
     private static final byte VERSION = 0x01;
@@ -20,6 +21,7 @@ public final class EnvelopeCacheSerializer implements CacheSerializer {
     private final String serializerId;
     private final byte[] serializerIdBytes;
 
+    /** Creates an envelope wrapper around one selected payload serializer. */
     public EnvelopeCacheSerializer(CacheSerializer delegate) {
         this.delegate = Objects.requireNonNull(delegate, "delegate");
         this.serializerId = PluginIds.requireAdvertisedId(delegate.id());
@@ -75,6 +77,7 @@ public final class EnvelopeCacheSerializer implements CacheSerializer {
         return value;
     }
 
+    /** Returns whether the bytes begin with the PACH envelope magic marker. */
     public boolean isEnvelope(byte[] bytes) {
         return startsWith(bytes, MAGIC);
     }

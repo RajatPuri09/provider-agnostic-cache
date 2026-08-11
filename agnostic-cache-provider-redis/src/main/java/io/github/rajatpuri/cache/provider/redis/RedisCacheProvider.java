@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/** Redis provider plugin backed by the synchronous Lettuce command API. */
 public final class RedisCacheProvider implements CacheProvider {
     @Override
     public String id() {

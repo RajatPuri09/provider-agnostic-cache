@@ -11,6 +11,7 @@ import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.util.Objects;
 
+/** Payload serializer using standard Java object serialization for trusted cache data. */
 public final class JdkCacheSerializer implements CacheSerializer {
     @Override
     public String id() {

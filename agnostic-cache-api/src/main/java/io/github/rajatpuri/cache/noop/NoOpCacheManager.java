@@ -22,10 +22,12 @@ public final class NoOpCacheManager implements CacheManager {
         this.config = Objects.requireNonNull(config, "config");
     }
 
+    /** Creates an open no-op manager retaining the supplied effective configuration. */
     public static NoOpCacheManager create(CacheConfig config) {
         return new NoOpCacheManager(config);
     }
 
+    /** Returns the immutable configuration associated with this no-op manager. */
     public CacheConfig config() {
         return config;
     }

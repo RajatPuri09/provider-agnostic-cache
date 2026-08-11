@@ -14,6 +14,9 @@ import java.util.Properties;
 
 /**
  * Classloader-scoped bootstrap entry point for applications.
+ *
+ * <p>The bootstrap is thread-safe and maintains at most one active manager. Provider and
+ * serializer plugins are selected deterministically from the thread context classloader.</p>
  */
 public final class CacheBootstrap {
     private static final Object LOCK = new Object();
@@ -24,10 +27,23 @@ public final class CacheBootstrap {
     private CacheBootstrap() {
     }
 
+    /**
+     * Starts caching from supported environment variables and default values.
+     *
+     * @return the active manager
+     */
     public static CacheManager start() {
         return start(new Properties());
     }
 
+    /**
+     * Starts caching with caller properties taking precedence over supported environment variables.
+     * An identical effective configuration reuses the active manager; a different configuration
+     * fails until {@link #shutdown()} is called.
+     *
+     * @param properties cache properties; never mutated
+     * @return the active provider manager or a no-op manager under best-effort startup policy
+     */
     public static CacheManager start(Properties properties) {
         return start(properties, System.getenv());
     }
@@ -74,6 +90,7 @@ public final class CacheBootstrap {
         }
     }
 
+    /** Shuts down the active manager and permits a later restart. This method is idempotent. */
     public static void shutdown() {
         BootstrapManagedCacheManager manager;
         synchronized (LOCK) {

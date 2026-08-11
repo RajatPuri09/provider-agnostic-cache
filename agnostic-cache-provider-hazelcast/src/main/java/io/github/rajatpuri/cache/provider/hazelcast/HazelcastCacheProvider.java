@@ -10,6 +10,7 @@ import io.github.rajatpuri.cache.spi.CacheProvider;
 import io.github.rajatpuri.cache.spi.CacheSerializer;
 import io.github.rajatpuri.cache.spi.PhysicalNameCodec;
 
+/** Hazelcast provider plugin supporting embedded member, TCP member, and TCP client modes. */
 public final class HazelcastCacheProvider implements CacheProvider {
     @Override
     public String id() {

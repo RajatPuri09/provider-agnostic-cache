@@ -12,10 +12,15 @@ import java.util.TreeMap;
  * Immutable effective cache configuration.
  */
 public final class CacheConfig {
+    /** Default physical namespace. */
     public static final String DEFAULT_NAMESPACE = "default";
+    /** Default provider, which performs no storage or plugin initialization. */
     public static final String DEFAULT_PROVIDER = "noop";
+    /** Default serializer plugin ID. */
     public static final String DEFAULT_SERIALIZER = "jdk";
+    /** Default value-entry TTL. */
     public static final Duration DEFAULT_TTL = Duration.ofMinutes(5);
+    /** Largest TTL accepted by the public API. */
     public static final Duration MAX_TTL = Duration.ofDays(36500);
 
     private final boolean enabled;
@@ -40,55 +45,68 @@ public final class CacheConfig {
         this.properties = Collections.unmodifiableMap(new TreeMap<String, String>(builder.properties));
     }
 
+    /** Returns a builder initialized with framework defaults. */
     public static Builder builder() {
         return new Builder();
     }
 
+    /** Returns the default enabled no-op configuration. */
     public static CacheConfig defaults() {
         return builder().build();
     }
 
+    /** Returns whether caching is enabled. */
     public boolean isEnabled() {
         return enabled;
     }
 
+    /** Returns the logical namespace used to isolate physical storage. */
     public String namespace() {
         return namespace;
     }
 
+    /** Returns the canonical provider plugin ID. */
     public String provider() {
         return provider;
     }
 
+    /** Returns the canonical serializer plugin ID. */
     public String serializer() {
         return serializer;
     }
 
+    /** Returns whether startup and backend failures should be propagated. */
     public boolean failFast() {
         return failFast;
     }
 
+    /** Returns whether suppressed failures may be logged. */
     public boolean logFailures() {
         return logFailures;
     }
 
+    /** Returns the default value-entry TTL. */
     public Duration defaultTtl() {
         return defaultTtl;
     }
 
+    /** Returns an unmodifiable map of per-cache TTL overrides. */
     public Map<String, Duration> cacheTtls() {
         return cacheTtls;
     }
 
+    /** Returns an unmodifiable, sorted map of provider and source properties. */
     public Map<String, String> properties() {
         return properties;
     }
 
+    /** Resolves the per-cache override or the default TTL. */
     public Duration ttlFor(String cacheName) {
         CacheValidation.requireName("cacheName", cacheName, 128);
         return Optional.ofNullable(cacheTtls.get(cacheName)).orElse(defaultTtl);
     }
 
+    /** Validates and converts a TTL to milliseconds, rounding upward. */
     public long ttlMillisCeiling(Duration ttl) {
         return CacheValidation.ttlMillisCeiling(ttl);
     }
@@ -127,6 +145,7 @@ public final class CacheConfig {
         return Objects.hash(enabled, namespace, provider, serializer, failFast, logFailures, defaultTtl, cacheTtls, properties);
     }
 
+    /** Mutable builder for an immutable {@link CacheConfig}. */
     public static final class Builder {
         private boolean enabled = true;
         private String namespace = DEFAULT_NAMESPACE;
@@ -141,51 +160,61 @@ public final class CacheConfig {
         private Builder() {
         }
 
+        /** Sets whether caching is enabled. */
         public Builder enabled(boolean enabled) {
             this.enabled = enabled;
             return this;
         }
 
+        /** Sets the physical storage namespace. */
         public Builder namespace(String namespace) {
             this.namespace = namespace;
             return this;
         }
 
+        /** Sets the provider plugin ID. */
         public Builder provider(String provider) {
             this.provider = provider;
             return this;
         }
 
+        /** Sets the serializer plugin ID. */
         public Builder serializer(String serializer) {
             this.serializer = serializer;
             return this;
         }
 
+        /** Sets whether operational failures are propagated. */
         public Builder failFast(boolean failFast) {
             this.failFast = failFast;
             return this;
         }
 
+        /** Sets whether suppressed failures may be logged. */
         public Builder logFailures(boolean logFailures) {
             this.logFailures = logFailures;
             return this;
         }
 
+        /** Sets the default value-entry TTL. */
         public Builder defaultTtl(Duration defaultTtl) {
             this.defaultTtl = defaultTtl;
             return this;
         }
 
+        /** Adds or replaces a per-cache TTL override. */
         public Builder cacheTtl(String cacheName, Duration ttl) {
             this.cacheTtls.put(cacheName, ttl);
             return this;
         }
 
+        /** Adds or replaces a provider/source property. */
         public Builder property(String key, String value) {
             this.properties.put(Objects.requireNonNull(key, "key"), Objects.requireNonNull(value, "value"));
             return this;
         }
 
+        /** Validates the accumulated values and creates an immutable configuration. */
         public CacheConfig build() {
             return new CacheConfig(this);
         }

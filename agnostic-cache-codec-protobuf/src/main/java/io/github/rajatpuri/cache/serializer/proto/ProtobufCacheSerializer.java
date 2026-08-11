@@ -8,6 +8,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Objects;
 
+/** Payload serializer for generated Protobuf {@link MessageLite} classes. */
 public final class ProtobufCacheSerializer implements CacheSerializer {
     @Override
     public String id() {
